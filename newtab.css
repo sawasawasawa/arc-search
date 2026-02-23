@@ -273,6 +273,133 @@ body {
   color: var(--text-muted);
 }
 
+/* Search provider pills */
+#search-providers {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+  justify-content: center;
+}
+
+#search-providers.hidden {
+  display: none;
+}
+
+.provider-pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  font-size: 13px;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.15s;
+  outline: none;
+  flex: 1;
+  justify-content: center;
+}
+
+.provider-pill:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.provider-pill.selected {
+  background: var(--surface-hover);
+  border-color: var(--accent);
+  color: var(--text);
+  box-shadow: 0 0 0 2px var(--accent-glow);
+}
+
+.provider-icon {
+  font-size: 16px;
+  line-height: 1;
+}
+
+.provider-label {
+  font-weight: 500;
+}
+
+.provider-hint {
+  font-size: 10px;
+  color: var(--text-dim);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 3px;
+  padding: 1px 5px;
+  margin-left: 4px;
+}
+
+.provider-pill.selected .provider-hint {
+  color: var(--accent);
+  background: var(--accent-glow);
+  border-color: rgba(124, 58, 237, 0.3);
+}
+
+/* Bookmark bar (shown when Tab is pressed with a query) */
+#bookmark-bar {
+  margin-top: 12px;
+}
+
+#bookmark-bar.hidden {
+  display: none;
+}
+
+.bookmark-bar-header {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-dim);
+  padding: 0 4px 8px;
+}
+
+.bookmark-bar-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.bookmark-bar-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text-muted);
+  font-size: 12px;
+  text-decoration: none;
+  transition: all 0.15s;
+  outline: none;
+  max-width: 180px;
+}
+
+.bookmark-bar-item:hover,
+.bookmark-bar-item:focus {
+  background: var(--surface-hover);
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.bookmark-bar-favicon {
+  width: 14px;
+  height: 14px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+.bookmark-bar-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* Top sites grid (shown when no query) */
 #top-sites {
   display: grid;

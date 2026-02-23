@@ -20,10 +20,28 @@
           placeholder="Search tabs, history, bookmarks..."
           autocomplete="off"
           spellcheck="false"
+          autofocus
         />
         <kbd id="esc-hint">ESC</kbd>
       </div>
       <div id="results" class="hidden"></div>
+      <div id="search-providers" class="hidden">
+        <button class="provider-pill selected" data-provider="exa" tabindex="0">
+          <span class="provider-icon">&#x2728;</span>
+          <span class="provider-label">Exa</span>
+          <kbd class="provider-hint">Enter</kbd>
+        </button>
+        <button class="provider-pill" data-provider="claude" tabindex="0">
+          <span class="provider-icon">&#x2728;</span>
+          <span class="provider-label">Claude</span>
+          <kbd class="provider-hint">Tab</kbd>
+        </button>
+        <button class="provider-pill" data-provider="chatgpt" tabindex="0">
+          <span class="provider-icon">&#x1F4AC;</span>
+          <span class="provider-label">ChatGPT</span>
+          <kbd class="provider-hint">Tab</kbd>
+        </button>
+      </div>
     </div>
     <div id="top-sites"></div>
   </div>
