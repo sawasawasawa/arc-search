@@ -10,7 +10,7 @@ export const RemotionRoot = () => {
       <Composition
         id="ArcSearchPromo"
         component={ArcSearchPromo}
-        durationInFrames={25 * 30}
+        durationInFrames={30 * 30}
         fps={30}
         width={1080}
         height={1080}
