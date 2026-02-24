@@ -6,21 +6,44 @@
   const resultsContainer = document.getElementById('results');
   const topSitesContainer = document.getElementById('top-sites');
   const providersContainer = document.getElementById('search-providers');
-  const providerPills = document.querySelectorAll('.provider-pill');
+  const prefixChip = document.getElementById('prefix-chip');
+  const activeBadge = document.getElementById('active-provider-badge');
 
   let allResults = [];
   let selectedIndex = -1;
   let debounceTimer = null;
-  let selectedProvider = 'exa';
-  let providerFocused = false; // true when Tab has moved focus to provider pills
+  let activeProvider = null; // when locked into a provider via Tab
+  let suggestedProvider = null; // when prefix is detected but not yet confirmed
 
-  // --- Search providers ---
+  // --- Search providers config ---
+  // To add a new provider: add an entry here. Nothing else to change.
 
-  const PROVIDERS = {
-    exa: query => `https://exa.ai/search?q=${encodeURIComponent(query)}`,
-    claude: query => `https://claude.ai/new?q=${encodeURIComponent(query)}`,
-    chatgpt: query => `https://chatgpt.com/?q=${encodeURIComponent(query)}`,
-  };
+  const SEARCH_PROVIDERS = [
+    { id: 'exa',      name: 'Exa',            prefixes: ['exa'],                    url: q => `https://exa.ai/search?q=${encodeURIComponent(q)}`,                  color: '#a78bfa' },
+    { id: 'claude',   name: 'Claude',          prefixes: ['claude', 'cl'],           url: q => `https://claude.ai/new?q=${encodeURIComponent(q)}`,                  color: '#d4a574' },
+    { id: 'chatgpt',  name: 'ChatGPT',         prefixes: ['gpt', 'chatgpt'],         url: q => `https://chatgpt.com/?q=${encodeURIComponent(q)}`,                   color: '#74aa9c' },
+    { id: 'youtube',  name: 'YouTube',          prefixes: ['yt', 'youtube'],          url: q => `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`, color: '#ff0000' },
+    { id: 'github',   name: 'GitHub',           prefixes: ['gh', 'github'],           url: q => `https://github.com/search?q=${encodeURIComponent(q)}`,              color: '#f0f6fc' },
+    { id: 'google',   name: 'Google',           prefixes: ['g', 'go', 'google'],      url: q => `https://www.google.com/search?q=${encodeURIComponent(q)}`,           color: '#4285f4' },
+    { id: 'x',        name: 'X',                prefixes: ['x', 'twitter'],           url: q => `https://x.com/search?q=${encodeURIComponent(q)}`,                   color: '#e7e9ea' },
+    { id: 'reddit',   name: 'Reddit',           prefixes: ['r', 'reddit'],            url: q => `https://www.reddit.com/search/?q=${encodeURIComponent(q)}`,          color: '#ff4500' },
+    { id: 'so',       name: 'Stack Overflow',   prefixes: ['so', 'stackoverflow'],    url: q => `https://stackoverflow.com/search?q=${encodeURIComponent(q)}`,        color: '#f48024' },
+    { id: 'wiki',     name: 'Wikipedia',         prefixes: ['w', 'wiki', 'wikipedia'], url: q => `https://en.wikipedia.org/w/index.php?search=${encodeURIComponent(q)}`, color: '#e6e6e6' },
+    { id: 'npm',      name: 'npm',              prefixes: ['npm'],                    url: q => `https://www.npmjs.com/search?q=${encodeURIComponent(q)}`,            color: '#cb3837' },
+  ];
+
+  // Build a prefix lookup map: { 'yt': provider, 'youtube': provider, ... }
+  const PREFIX_MAP = {};
+  for (const p of SEARCH_PROVIDERS) {
+    for (const prefix of p.prefixes) {
+      PREFIX_MAP[prefix.toLowerCase()] = p;
+    }
+  }
+
+  // Default fallback providers shown at bottom (the original 3 pills)
+  const FALLBACK_PROVIDERS = SEARCH_PROVIDERS.filter(p => ['exa', 'claude', 'chatgpt'].includes(p.id));
+  let selectedFallbackIdx = 0;
+  let fallbackFocused = false;
 
   // --- Favicon helper ---
 
@@ -118,19 +141,16 @@
   }
 
   // --- Highlight matches ---
-  // Note: All dynamic text is escaped via escapeHtml() before DOM insertion.
-  // Only <mark> tags are intentionally unescaped for match highlighting.
-  // Data sources are Chrome APIs (tabs, history, bookmarks) — trusted browser data.
+  // Note on innerHTML usage below: All dynamic text is escaped via escapeHtml()
+  // before DOM insertion. Only <mark> tags are intentionally added for match
+  // highlighting. Data sources are Chrome APIs (trusted browser data). This is safe.
 
   function highlightText(text, matches, key) {
     if (!matches) return escapeHtml(text);
-
     const relevantMatches = matches.filter(m => m.key === key);
     if (relevantMatches.length === 0) return escapeHtml(text);
-
     const indices = relevantMatches.flatMap(m => m.indices);
     const merged = mergeIndices(indices);
-
     let result = '';
     let last = 0;
     for (const [start, end] of merged) {
@@ -161,7 +181,7 @@
     return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
-  // --- DOM creation helpers (safe, no innerHTML for untrusted content) ---
+  // --- DOM creation ---
 
   function createResultElement(item, idx) {
     const div = document.createElement('div');
@@ -169,7 +189,6 @@
     div.dataset.index = idx;
     div.setAttribute('role', 'option');
 
-    // Favicon
     const img = document.createElement('img');
     img.className = 'result-favicon';
     img.src = item.favicon;
@@ -178,31 +197,25 @@
     img.onerror = function() { this.style.display = 'none'; };
     div.appendChild(img);
 
-    // Info
     const info = document.createElement('div');
     info.className = 'result-info';
-
     const titleDiv = document.createElement('div');
     titleDiv.className = 'result-title';
-    // highlightText returns escaped HTML with only <mark> tags unescaped — safe
-    titleDiv.innerHTML = item._titleHtml;
-
+    // Safe: highlightText escapes all text, only adds <mark> tags
+    titleDiv.innerHTML = item._titleHtml; // eslint-disable-line no-unsanitized/property
     const urlDiv = document.createElement('div');
     urlDiv.className = 'result-url';
-    urlDiv.innerHTML = item._urlHtml;
-
+    urlDiv.innerHTML = item._urlHtml; // eslint-disable-line no-unsanitized/property
     info.appendChild(titleDiv);
     info.appendChild(urlDiv);
     div.appendChild(info);
 
-    // Badge
     const badge = document.createElement('span');
     const badgeClass = item.type === 'topsite' ? 'badge-topsite' : `badge-${item.type}`;
     badge.className = `result-badge ${badgeClass}`;
     badge.textContent = item.type === 'tab' ? 'Tab' : item.type === 'history' ? 'History' : item.type === 'bookmark' ? 'Bookmark' : 'Top Site';
     div.appendChild(badge);
 
-    // Shortcut hint
     const shortcut = document.createElement('span');
     shortcut.className = 'result-shortcut';
     shortcut.textContent = item.type === 'tab' ? 'Switch' : 'Open';
@@ -211,19 +224,72 @@
     return div;
   }
 
+  // --- Prefix detection ---
+
+  function detectPrefix(text) {
+    const trimmed = text.trimStart().toLowerCase();
+    for (const [prefix, provider] of Object.entries(PREFIX_MAP)) {
+      if (trimmed === prefix || trimmed.startsWith(prefix + ' ')) {
+        const query = trimmed.slice(prefix.length).trim();
+        return { provider, prefix, query };
+      }
+    }
+    return null;
+  }
+
+  function showPrefixChip(provider) {
+    if (suggestedProvider === provider) return;
+    suggestedProvider = provider;
+    prefixChip.textContent = '';
+
+    const label = document.createElement('span');
+    label.textContent = provider.name;
+    label.style.color = provider.color;
+    prefixChip.appendChild(label);
+
+    const hint = document.createElement('kbd');
+    hint.className = 'chip-kbd';
+    hint.textContent = 'Tab';
+    prefixChip.appendChild(hint);
+
+    prefixChip.classList.remove('hidden');
+  }
+
+  function hidePrefixChip() {
+    suggestedProvider = null;
+    prefixChip.classList.add('hidden');
+  }
+
+  function enterProviderMode(provider) {
+    activeProvider = provider;
+    activeBadge.textContent = provider.name;
+    activeBadge.style.color = provider.color;
+    activeBadge.style.borderColor = provider.color;
+    activeBadge.classList.remove('hidden');
+    const detection = detectPrefix(input.value);
+    input.value = detection ? detection.query : '';
+    hidePrefixChip();
+    providersContainer.classList.add('hidden');
+    performSearch(input.value);
+    input.placeholder = `Search ${provider.name}...`;
+  }
+
+  function exitProviderMode() {
+    activeProvider = null;
+    activeBadge.classList.add('hidden');
+    input.placeholder = 'Search tabs, history, bookmarks...';
+  }
+
   // --- Render ---
 
   function renderResults(groups, query) {
     allResults = [];
-    // Clear previous results
     resultsContainer.textContent = '';
-
     let hasContent = false;
 
     for (const group of groups) {
       if (group.items.length === 0) continue;
       hasContent = true;
-
       const header = document.createElement('div');
       header.className = 'result-group-header';
       header.textContent = group.label;
@@ -231,7 +297,6 @@
 
       for (const item of group.items) {
         const idx = allResults.length;
-        // Pre-compute highlighted HTML (all text is escaped, only <mark> tags added)
         item._titleHtml = highlightText(item.title, item._matches, 'title');
         item._urlHtml = highlightText(cleanUrl(item.url), item._matches, 'url');
         allResults.push(item);
@@ -240,11 +305,9 @@
     }
 
     resultsContainer.classList.toggle('hidden', !hasContent);
-
-    // Show search providers when there's a query
-    providersContainer.classList.toggle('hidden', !query);
-
-    // Default select first
+    if (!activeProvider) {
+      providersContainer.classList.toggle('hidden', !query);
+    }
     selectedIndex = allResults.length > 0 ? 0 : -1;
     updateSelection();
   }
@@ -264,16 +327,13 @@
       el.classList.toggle('selected', i === selectedIndex);
     });
     const selected = items[selectedIndex];
-    if (selected) {
-      selected.scrollIntoView({ block: 'nearest' });
-    }
+    if (selected) selected.scrollIntoView({ block: 'nearest' });
   }
 
   // --- Actions ---
 
   function activateResult(item) {
     if (!item) return;
-
     if (item.type === 'tab') {
       chrome.tabs.update(item.tabId, { active: true });
       chrome.windows.update(item.windowId, { focused: true });
@@ -286,17 +346,16 @@
   }
 
   function searchWithProvider(query, provider) {
-    const buildUrl = PROVIDERS[provider];
-    if (buildUrl && query) {
-      window.location.href = buildUrl(query);
+    if (provider && query) {
+      window.location.href = provider.url(query);
     }
   }
 
-  function updateProviderSelection() {
-    providerPills.forEach(pill => {
-      const isSelected = pill.dataset.provider === selectedProvider;
+  function updateFallbackSelection() {
+    const pills = providersContainer.querySelectorAll('.provider-pill');
+    pills.forEach((pill, i) => {
+      const isSelected = fallbackFocused && i === selectedFallbackIdx;
       pill.classList.toggle('selected', isSelected);
-      // Update hint text
       const hint = pill.querySelector('.provider-hint');
       if (hint) hint.textContent = isSelected ? 'Enter' : 'Tab';
     });
@@ -309,12 +368,14 @@
       resultsContainer.textContent = '';
       resultsContainer.classList.add('hidden');
       providersContainer.classList.add('hidden');
-      topSitesContainer.style.display = '';
+      topSitesContainer.style.display = activeProvider ? 'none' : '';
       allResults = [];
       selectedIndex = -1;
-      providerFocused = false;
-      selectedProvider = 'exa';
-      updateProviderSelection();
+      fallbackFocused = false;
+      selectedFallbackIdx = 0;
+      // Don't hide prefix chip here — it's managed by the input handler
+      hideBookmarkBar();
+      if (!activeProvider) updateFallbackSelection();
       return;
     }
 
@@ -327,54 +388,38 @@
       getBookmarks(trimmed),
     ]);
 
-    // Fuzzy search open tabs
     const tabResults = fuseSearch(tabs, trimmed).slice(0, 5).map(r => ({
-      ...r.item,
-      _matches: r.matches,
-      _score: r.score,
+      ...r.item, _matches: r.matches, _score: r.score,
     }));
-
-    // Fuzzy search history
     const historyResults = fuseSearch(historyItems, trimmed).slice(0, 8).map(r => ({
-      ...r.item,
-      _matches: r.matches,
-      _score: r.score,
+      ...r.item, _matches: r.matches, _score: r.score,
     }));
-
-    // Fuzzy search bookmarks
     const bookmarkResults = fuseSearch(bookmarkItems, trimmed).slice(0, 5).map(r => ({
-      ...r.item,
-      _matches: r.matches,
-      _score: r.score,
+      ...r.item, _matches: r.matches, _score: r.score,
     }));
 
-    // Dedup: tabs win over history/bookmarks
     const tabUrls = new Set(tabResults.map(t => t.url.replace(/\/$/, '').toLowerCase()));
     const dedupedHistory = historyResults.filter(h => !tabUrls.has(h.url.replace(/\/$/, '').toLowerCase()));
     const allUrls = new Set([...tabUrls, ...dedupedHistory.map(h => h.url.replace(/\/$/, '').toLowerCase())]);
     const dedupedBookmarks = bookmarkResults.filter(b => !allUrls.has(b.url.replace(/\/$/, '').toLowerCase()));
 
-    const groups = [
+    renderResults([
       { label: 'Open Tabs', items: tabResults },
       { label: 'History', items: dedupedHistory },
       { label: 'Bookmarks', items: dedupedBookmarks },
-    ];
-
-    renderResults(groups, trimmed);
+    ], trimmed);
   }
 
-  // --- Top sites display ---
+  // --- Top sites ---
 
   async function showTopSites() {
     const sites = await getTopSites();
     topSitesContainer.textContent = '';
-
     for (const s of sites.slice(0, 8)) {
       const a = document.createElement('a');
       a.className = 'top-site';
       a.href = s.url;
       a.title = s.title;
-
       const iconWrap = document.createElement('div');
       iconWrap.className = 'top-site-icon';
       const img = document.createElement('img');
@@ -384,12 +429,10 @@
       img.onerror = function() { this.parentElement.textContent = firstChar; };
       iconWrap.appendChild(img);
       a.appendChild(iconWrap);
-
       const label = document.createElement('span');
       label.className = 'top-site-label';
       label.textContent = s.title || cleanUrl(s.url);
       a.appendChild(label);
-
       topSitesContainer.appendChild(a);
     }
   }
@@ -401,18 +444,16 @@
   async function getBookmarkBar() {
     return new Promise(resolve => {
       chrome.bookmarks.getTree(tree => {
-        // Bookmark bar is typically the first child of root
         const root = tree[0];
-        const bar = root.children.find(c => c.title === 'Bookmarks Bar' || c.title === 'Bookmarks bar' || c.id === '1');
-        if (bar && bar.children) {
-          resolve(bar.children.filter(b => b.url).map(b => ({
-            title: b.title || b.url,
-            url: b.url,
-            favicon: faviconUrl(b.url),
-          })));
-        } else {
-          resolve([]);
-        }
+        const bar = root.children.find(c =>
+          c.title === 'Bookmarks Bar' || c.title === 'Bookmarks bar' || c.id === '1'
+        );
+        resolve(bar && bar.children
+          ? bar.children.filter(b => b.url).map(b => ({
+              title: b.title || b.url, url: b.url, favicon: faviconUrl(b.url),
+            }))
+          : []
+        );
       });
     });
   }
@@ -425,23 +466,18 @@
       container.className = 'hidden';
       providersContainer.after(container);
     }
-
     container.textContent = '';
-
     const header = document.createElement('div');
     header.className = 'bookmark-bar-header';
     header.textContent = 'Bookmarks Bar';
     container.appendChild(header);
-
     const grid = document.createElement('div');
     grid.className = 'bookmark-bar-grid';
-
     for (const b of bookmarkBarItems) {
       const link = document.createElement('a');
       link.className = 'bookmark-bar-item';
       link.href = b.url;
       link.tabIndex = 0;
-
       const img = document.createElement('img');
       img.className = 'bookmark-bar-favicon';
       img.src = b.favicon;
@@ -449,73 +485,123 @@
       const firstChar = (b.title || '?').charAt(0).toUpperCase();
       img.onerror = function() { this.replaceWith(document.createTextNode(firstChar)); };
       link.appendChild(img);
-
       const label = document.createElement('span');
       label.className = 'bookmark-bar-label';
       label.textContent = b.title;
       link.appendChild(label);
-
       grid.appendChild(link);
     }
-
     container.appendChild(grid);
   }
 
   function showBookmarkBar() {
-    const container = document.getElementById('bookmark-bar');
-    if (container) container.classList.remove('hidden');
+    const el = document.getElementById('bookmark-bar');
+    if (el) el.classList.remove('hidden');
   }
 
   function hideBookmarkBar() {
-    const container = document.getElementById('bookmark-bar');
-    if (container) container.classList.add('hidden');
+    const el = document.getElementById('bookmark-bar');
+    if (el) el.classList.add('hidden');
+  }
+
+  // --- Render fallback provider pills ---
+
+  function renderFallbackPills() {
+    providersContainer.textContent = '';
+    for (const p of FALLBACK_PROVIDERS) {
+      const btn = document.createElement('button');
+      btn.className = 'provider-pill';
+      btn.dataset.provider = p.id;
+      btn.tabIndex = 0;
+      const label = document.createElement('span');
+      label.className = 'provider-label';
+      label.textContent = p.name;
+      label.style.color = p.color;
+      btn.appendChild(label);
+      const hint = document.createElement('kbd');
+      hint.className = 'provider-hint';
+      hint.textContent = 'Tab';
+      btn.appendChild(hint);
+      btn.addEventListener('click', () => {
+        if (input.value.trim()) searchWithProvider(input.value.trim(), p);
+      });
+      providersContainer.appendChild(btn);
+    }
   }
 
   // --- Event listeners ---
 
-  const providerOrder = ['exa', 'claude', 'chatgpt'];
-
   input.addEventListener('input', () => {
     clearTimeout(debounceTimer);
-    providerFocused = false;
-    selectedProvider = 'exa';
-    updateProviderSelection();
+    fallbackFocused = false;
+    selectedFallbackIdx = 0;
+    updateFallbackSelection();
     hideBookmarkBar();
-    debounceTimer = setTimeout(() => performSearch(input.value), 80);
+
+    if (!activeProvider) {
+      const detection = detectPrefix(input.value);
+      if (detection) {
+        showPrefixChip(detection.provider);
+      } else {
+        hidePrefixChip();
+      }
+    }
+
+    debounceTimer = setTimeout(() => {
+      if (activeProvider) {
+        performSearch(input.value);
+      } else {
+        const detection = detectPrefix(input.value);
+        if (detection && detection.query) {
+          // Prefix + query: search for just the query part
+          performSearch(detection.query);
+        } else if (detection && !detection.query) {
+          // Just the prefix typed, no query yet: clear results but keep chip
+          resultsContainer.textContent = '';
+          resultsContainer.classList.add('hidden');
+          providersContainer.classList.add('hidden');
+          topSitesContainer.style.display = 'none';
+          allResults = [];
+          selectedIndex = -1;
+        } else {
+          performSearch(input.value);
+        }
+      }
+    }, 80);
   });
 
   input.addEventListener('keydown', e => {
-    if (e.key === 'Tab' && input.value.trim()) {
+    if (e.key === 'Tab') {
       e.preventDefault();
 
-      if (!providerFocused) {
-        // First Tab: move focus from results to providers
-        providerFocused = true;
-        selectedIndex = -1;
-        updateSelection();
-        selectedProvider = 'exa';
-        updateProviderSelection();
-        showBookmarkBar();
+      if (suggestedProvider && !activeProvider) {
+        enterProviderMode(suggestedProvider);
         return;
       }
 
-      // Cycle through providers, then wrap to bookmarks focus
-      const currentIdx = providerOrder.indexOf(selectedProvider);
-      const nextIdx = (currentIdx + 1) % providerOrder.length;
-      selectedProvider = providerOrder[nextIdx];
-      updateProviderSelection();
-      return;
-    }
+      if (activeProvider) return;
 
-    if (e.key === 'Tab' && !input.value.trim()) {
-      // No query — Tab cycles through bookmark bar items naturally
+      if (input.value.trim()) {
+        if (!fallbackFocused) {
+          fallbackFocused = true;
+          selectedIndex = -1;
+          updateSelection();
+          selectedFallbackIdx = 0;
+          updateFallbackSelection();
+          showBookmarkBar();
+          return;
+        }
+        selectedFallbackIdx = (selectedFallbackIdx + 1) % FALLBACK_PROVIDERS.length;
+        updateFallbackSelection();
+        return;
+      }
       return;
     }
 
     switch (e.key) {
       case 'ArrowDown':
         e.preventDefault();
-        if (providerFocused) return; // Don't navigate results when in provider mode
+        if (fallbackFocused) return;
         if (allResults.length > 0) {
           selectedIndex = (selectedIndex + 1) % allResults.length;
           updateSelection();
@@ -524,7 +610,7 @@
 
       case 'ArrowUp':
         e.preventDefault();
-        if (providerFocused) return;
+        if (fallbackFocused) return;
         if (allResults.length > 0) {
           selectedIndex = (selectedIndex - 1 + allResults.length) % allResults.length;
           updateSelection();
@@ -533,22 +619,26 @@
 
       case 'Enter':
         e.preventDefault();
-        if (providerFocused && input.value.trim()) {
-          searchWithProvider(input.value.trim(), selectedProvider);
+        if (activeProvider && input.value.trim()) {
+          searchWithProvider(input.value.trim(), activeProvider);
+        } else if (fallbackFocused && input.value.trim()) {
+          searchWithProvider(input.value.trim(), FALLBACK_PROVIDERS[selectedFallbackIdx]);
         } else if (selectedIndex >= 0 && allResults[selectedIndex]) {
           activateResult(allResults[selectedIndex]);
         } else if (input.value.trim()) {
-          // Default: search with Exa
-          searchWithProvider(input.value.trim(), 'exa');
+          searchWithProvider(input.value.trim(), SEARCH_PROVIDERS[0]);
         }
         break;
 
       case 'Escape':
-        if (providerFocused) {
-          // Escape from provider mode back to results
-          providerFocused = false;
-          selectedProvider = 'exa';
-          updateProviderSelection();
+        if (activeProvider) {
+          exitProviderMode();
+          input.value = '';
+          performSearch('');
+        } else if (fallbackFocused) {
+          fallbackFocused = false;
+          selectedFallbackIdx = 0;
+          updateFallbackSelection();
           hideBookmarkBar();
           selectedIndex = allResults.length > 0 ? 0 : -1;
           updateSelection();
@@ -557,70 +647,46 @@
           performSearch('');
         }
         break;
+
+      case 'Backspace':
+        if (activeProvider && input.value === '') {
+          exitProviderMode();
+          performSearch('');
+        }
+        break;
     }
   });
 
   resultsContainer.addEventListener('click', e => {
     const item = e.target.closest('.result-item');
-    if (item) {
-      const idx = parseInt(item.dataset.index, 10);
-      activateResult(allResults[idx]);
-    }
+    if (item) activateResult(allResults[parseInt(item.dataset.index, 10)]);
   });
 
   resultsContainer.addEventListener('mousemove', e => {
     const item = e.target.closest('.result-item');
     if (item) {
       const idx = parseInt(item.dataset.index, 10);
-      if (idx !== selectedIndex) {
-        selectedIndex = idx;
-        updateSelection();
-      }
+      if (idx !== selectedIndex) { selectedIndex = idx; updateSelection(); }
     }
   });
 
-  // Click on provider pill
-  providerPills.forEach(pill => {
-    pill.addEventListener('click', () => {
-      selectedProvider = pill.dataset.provider;
-      updateProviderSelection();
-      if (input.value.trim()) {
-        searchWithProvider(input.value.trim(), selectedProvider);
-      }
-    });
-  });
-
-  // --- Click anywhere to focus input ---
-
   document.addEventListener('click', e => {
-    const clickedInteractive = e.target.closest('a, button, .result-item, .provider-pill, .bookmark-bar-item, input');
-    if (!clickedInteractive) {
+    if (!e.target.closest('a, button, .result-item, .provider-pill, .bookmark-bar-item, input')) {
       input.focus();
     }
   });
 
-  // --- Type anywhere to focus input ---
-  // If focus is anywhere on the page (not in the input), and the user presses a
-  // printable character, redirect it to the input. This covers the case where the
-  // user clicks the page first (escaping the omnibox) and then starts typing.
-
   document.addEventListener('keydown', e => {
     if (document.activeElement === input) return;
     if (e.metaKey || e.ctrlKey || e.altKey) return;
-    if (e.key.length !== 1) return; // only printable characters
-
+    if (e.key.length !== 1) return;
     input.focus();
-    // The character will be typed into the now-focused input naturally
   });
 
   // --- Init ---
 
   input.focus();
   showTopSites();
-
-  // Pre-load bookmark bar items
-  getBookmarkBar().then(items => {
-    bookmarkBarItems = items;
-    renderBookmarkBar();
-  });
+  renderFallbackPills();
+  getBookmarkBar().then(items => { bookmarkBarItems = items; renderBookmarkBar(); });
 })();

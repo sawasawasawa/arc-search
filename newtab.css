@@ -51,7 +51,7 @@ body {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 16px 20px;
+  padding: 20px 24px;
   transition: border-color 0.2s, box-shadow 0.2s;
 }
 
@@ -61,8 +61,8 @@ body {
 }
 
 #search-icon {
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
   color: var(--text-muted);
   flex-shrink: 0;
 }
@@ -73,13 +73,60 @@ body {
   border: none;
   outline: none;
   color: var(--text);
-  font-size: 18px;
+  font-size: 22px;
   font-weight: 400;
   letter-spacing: -0.01em;
 }
 
 #search-input::placeholder {
   color: var(--text-dim);
+}
+
+/* Active provider badge (shown inside search box when in provider mode) */
+#active-provider-badge {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 6px;
+  border: 1px solid;
+  flex-shrink: 0;
+  white-space: nowrap;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+#active-provider-badge.hidden {
+  display: none;
+}
+
+/* Prefix suggestion chip (shown at right side of search box) */
+#prefix-chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  flex-shrink: 0;
+  white-space: nowrap;
+  animation: chipFadeIn 0.15s ease-out;
+}
+
+#prefix-chip.hidden {
+  display: none;
+}
+
+.chip-kbd {
+  font-size: 10px;
+  color: var(--text-dim);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 3px;
+  padding: 1px 5px;
+  font-family: inherit;
+}
+
+@keyframes chipFadeIn {
+  from { opacity: 0; transform: translateX(4px); }
+  to { opacity: 1; transform: translateX(0); }
 }
 
 #esc-hint {

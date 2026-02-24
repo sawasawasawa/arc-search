@@ -8,7 +8,8 @@
     "history",
     "bookmarks",
     "topSites",
-    "favicon"
+    "favicon",
+    "sessions"
   ],
   "host_permissions": [
     "<all_urls>"
@@ -23,6 +24,13 @@
         "mac": "Alt+Space"
       },
       "description": "Open Arc Search"
+    },
+    "reopen-tab": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+Z",
+        "mac": "MacCtrl+Shift+Z"
+      },
+      "description": "Reopen last closed tab"
     }
   },
   "chrome_url_overrides": {

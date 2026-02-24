@@ -29,6 +29,7 @@ Press **Tab** to cycle between providers.
 - Start typing from anywhere — keystrokes redirect to the input
 - Top sites grid when the input is empty
 - Bookmarks bar shown when cycling through search providers
+- Reopen last closed tab shortcut (`Cmd+Shift+Z` by default)
 - Dark, minimal aesthetic
 
 ## Install
@@ -52,6 +53,8 @@ Chrome/Brave forces focus to the omnibox on new tabs — extensions can't overri
 2. Find **Arc Search — Open Arc Search**
 3. Set your preferred shortcut (e.g., `Alt+Space`)
 
+The extension also registers a **Reopen last closed tab** shortcut (default: `Cmd+Shift+Z` on Mac, `Ctrl+Shift+Z` elsewhere). Remap it in the same shortcuts page.
+
 ## Permissions
 
 - `tabs` — search and switch between open tabs
@@ -59,6 +62,7 @@ Chrome/Brave forces focus to the omnibox on new tabs — extensions can't overri
 - `bookmarks` — search bookmarks
 - `topSites` — show most visited sites
 - `favicon` — display site icons
+- `sessions` — reopen recently closed tabs
 
 ## Built with
 

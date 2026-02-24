@@ -10,6 +10,7 @@
   <div id="app">
     <div id="search-container">
       <div id="search-box">
+        <span id="active-provider-badge" class="hidden"></span>
         <svg id="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <circle cx="11" cy="11" r="8"/>
           <path d="M21 21l-4.35-4.35"/>
@@ -22,26 +23,11 @@
           spellcheck="false"
           autofocus
         />
+        <span id="prefix-chip" class="hidden"></span>
         <kbd id="esc-hint">ESC</kbd>
       </div>
       <div id="results" class="hidden"></div>
-      <div id="search-providers" class="hidden">
-        <button class="provider-pill selected" data-provider="exa" tabindex="0">
-          <span class="provider-icon">&#x2728;</span>
-          <span class="provider-label">Exa</span>
-          <kbd class="provider-hint">Enter</kbd>
-        </button>
-        <button class="provider-pill" data-provider="claude" tabindex="0">
-          <span class="provider-icon">&#x2728;</span>
-          <span class="provider-label">Claude</span>
-          <kbd class="provider-hint">Tab</kbd>
-        </button>
-        <button class="provider-pill" data-provider="chatgpt" tabindex="0">
-          <span class="provider-icon">&#x1F4AC;</span>
-          <span class="provider-label">ChatGPT</span>
-          <kbd class="provider-hint">Tab</kbd>
-        </button>
-      </div>
+      <div id="search-providers" class="hidden"></div>
     </div>
     <div id="top-sites"></div>
   </div>
